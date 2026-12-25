@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b3d2e">
+  <title>Supreme Gold Routes</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    :root { --green:#0b3d2e; --green-l:#155c46; --gold:#c9a227; --bg:#f6f4ef; --red:#c0392b; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:#222; padding-bottom:40px; }
+    header { background:var(--green); color:var(--gold); padding:14px; text-align:center; font-size:19px; font-weight:700; position:sticky; top:0; z-index:20; }
+    .tabs { display:flex; background:var(--green-l); position:sticky; top:51px; z-index:19; }
+    .tab-btn { flex:1; padding:11px 6px; border:none; background:transparent; color:#d9e6e1; font-size:14px; font-weight:600; border-bottom:3px solid transparent; cursor:pointer; }
+    .tab-btn.active { color:var(--gold); border-bottom-color:var(--gold); }
+    .container { padding:14px; max-width:720px; margin:auto; }
+    .card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 2px 10px rgba(0,0,0,0.06); margin-bottom:14px; }
+    .hidden { display:none !important; }
+    label { display:block; font-size:13px; font-weight:600; margin-top:10px; color:#444; }
+    input, select { width:100%; padding:11px; margin-top:4px; border:1px solid #d4d4d4; border-radius:8px; font-size:15px; background:#fff; }
+    button.primary { width:100%; margin-top:14px; padding:13px; background:var(--green); color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; }
+    button.print-btn { width:100%; margin-top:10px; padding:12px; background:var(--gold); color:#111; border:none; border-radius:8px; font-size:15px; font-weight:700; cursor:pointer; }
+    .shop-card { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:10px 0; border-bottom:1px solid #eee; font-size:14px; }
+    .shop-card:last-child { border-bottom:none; }
+    .btn-del { background:#fdecea; color:var(--red); border:none; border-radius:6px; padding:5px 9px; font-size:12px; font-weight:700; cursor:pointer; }
+    .status { text-align:center; margin-top:10px; font-size:14px; font-weight:600; }
+
+    /* Print Header & Table (hidden on mobile screen, visible when printing) */
+    #printSheet { display:none; }
+    .print-header { text-align:center; margin-bottom:12px; border-bottom:2px solid #000; padding-bottom:8px; }
+    .print-header h2 { margin:0; font-size:18px; }
+    .print-meta { display:flex; justify-content:space-between; font-size:13px; margin-top:6px; font-weight:600; }
+    table.route-table { width:100%; border-collapse:collapse; font-size:12px; margin-top:8px; }
+    table.route-table th, table.route-table td { border:1px solid #000; padding:7px 6px; text-align:left; vertical-align:top; }
+    table.route-table th { background:#eee; }
+
+    @media print {
+      body { background:#fff; padding:0; }
+      header, .tabs, .no-print { display:none !important; }
+      .container { max-width:100%; padding:0; }
+      .card { box-shadow:none; padding:0; margin:0; border-radius:0; }
+      #printSheet { display:block !important; }
+      #screenList { display:none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<header>Supreme Gold Routes</header>
+<div class="tabs">
+  <button class="tab-btn active" id="tView" onclick="showTab('view')">Route Sheet</button>
+  <button class="tab-btn" id="tAdd" onclick="showTab('add')">+ Add Shop</button>
+</div>
+
+<div class="container">
+  <!-- TAB 1: VIEW & PRINT ROUTE SHEET -->
+  <div id="viewTab" class="card">
+    <div class="no-print">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:var(--green);">Select Line / Route</strong>
+        <small style="color:var(--gold);font-weight:700;cursor:pointer;" onclick="loadData()">↻ Refresh</small>
+      </div>
+      <select id="lineFilter" onchange="renderShops()"></select>
+      <input type="text" id="searchBox" placeholder="Search shop or area..." oninput="renderShops()" style="margin-top:8px;">
+      <button type="button" class="print-btn" onclick="printRoute()">🖨 Print Route Sheet (A4 / PDF)</button>
+      <div style="font-size:12px;color:#666;margin-top:8px;" id="countInfo">Loading...</div>
+    </div>
+
+    <!-- Mobile screen view -->
+    <div id="screenList" style="margin-top:10px;">Loading...</div>
+
+    <!-- Clean Printable A4 Table -->
+    <div id="printSheet">
+      <div class="print-header">
+        <h2>SUPREME GOLD TEA — LINE SALES ROUTE SHEET</h2>
+        <div class="print-meta">
+          <span id="pLineName">Line: All</span>
+          <span id="pDate">Date: ____/____/2026</span>
+          <span>Driver / Staff: _______________</span>
+        </div>
+      </div>
+      <table class="route-table">
+        <thead>
+          <tr>
+            <th style="width:32px;">No</th>
+            <th>Shop Name &amp; Area</th>
+            <th style="width:92px;">Phone</th>
+            <th style="width:110px;">Order / Qty</th>
+            <th style="width:72px;">Cash/UPI</th>
+            <th style="width:68px;">Credit</th>
+            <th style="width:90px;">Remarks</th>
+          </tr>
+        </thead>
+        <tbody id="printTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TAB 2: ADD SHOP TO A LINE -->
+  <div id="addTab" class="card hidden no-print">
+    <strong style="color:var(--green);">Add Shop to Route / Line</strong>
+    <form id="shopForm">
+      <label>Line / Route Name</label>
+      <input type="text" id="lineName" list="lineSuggestions" placeholder="e.g., Thalaivasal Line" required>
+      <datalist id="lineSuggestions"></datalist>
+
+      <label>Visiting Order Number</label>
+      <input type="number" id="orderNum" value="1" min="1" placeholder="1, 2, 3..." required>
+
+      <label>Shop Name</label>
+      <input type="text" id="shopName" placeholder="e.g., Sri Murugan Tea Stall" required>
+
+      <label>Area / Town</label>
+      <input type="text" id="area" placeholder="e.g., Mettupatti">
+
+      <label>Phone Number (Optional)</label>
+      <input type="tel" id="phone" placeholder="10-digit mobile number">
+
+      <label>Notes (Optional)</label>
+      <input type="text" id="notes" placeholder="Regular SKU or landmark">
+
+      <button type="submit" class="primary">Save Shop</button>
+      <div id="status" class="status"></div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const API_URL = 'https://script.google.com/macros/s/AKfycbz5gecjwSqo4YAEWuX4LHwg13ad-RNQE2qPvJRQ5fEUMwBAiy6TNU5ilAYdOmUIqpD1kw/exec';
+  let allShops = [];
+  let allLines = [];
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+  function showTab(t) {
+    document.getElementById('viewTab').classList.toggle('hidden', t !== 'view');
+    document.getElementById('addTab').classList.toggle('hidden', t !== 'add');
+    document.getElementById('tView').classList.toggle('active', t === 'view');
+    document.getElementById('tAdd').classList.toggle('active', t === 'add');
+  }
+
+  async function loadData() {
+    try {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      allShops = data.shops || [];
+      allLines = data.lines || [];
+      localStorage.setItem('sg_routes_cache', JSON.stringify(data));
+    } catch {
+      const c = JSON.parse(localStorage.getItem('sg_routes_cache') || '{}');
+      allShops = c.shops || [];
+      allLines = c.lines || [];
+    }
+    updateDropdowns();
+    renderShops();
+  }
+
+  function updateDropdowns() {
+    const sel = document.getElementById('lineFilter');
+    const prev = sel.value;
+    sel.innerHTML = `<option value="ALL">All Routes (${allShops.length} shops)</option>` +
+      allLines.map(l => `<option value="${l}">${l}</option>`).join('');
+    if (prev && (prev === 'ALL' || allLines.includes(prev))) sel.value = prev;
+
+    document.getElementById('lineSuggestions').innerHTML =
+      allLines.map(l => `<option value="${l}">`).join('');
+  }
+
+  function renderShops() {
+    const selectedLine = document.getElementById('lineFilter').value || 'ALL';
+    const q = (document.getElementById('searchBox').value || '').toLowerCase().trim();
+
+    const filtered = allShops.filter(s => {
+      const matchLine = selectedLine === 'ALL' || s.line === selectedLine;
+      const matchQ = !q || s.shopName.toLowerCase().includes(q) || s.area.toLowerCase().includes(q) || s.line.toLowerCase().includes(q);
+      return matchLine && matchQ;
+    });
+
+    document.getElementById('countInfo').textContent = `Showing ${filtered.length} shop(s)`;
+
+    const list = document.getElementById('screenList');
+    if (!filtered.length) {
+      list.innerHTML = '<div style="color:#777;font-size:14px;padding:8px 0;">No shops found. Add shops in the "+ Add Shop" tab.</div>';
+    } else {
+      list.innerHTML = filtered.map((s, i) => `
+        <div class="shop-card">
+          <div>
+            <strong>${i + 1}. ${s.shopName}</strong><br>
+            <small style="color:#555;">${s.line}${s.area ? ' • ' + s.area : ''}${s.phone ? ' • 📞 ' + s.phone : ''}</small>
+            ${s.notes ? `<br><small style="color:#777;">${s.notes}</small>` : ''}
+          </div>
+          <button type="button" class="btn-del" onclick="deleteShop(${s.rowIndex}, '${s.shopName.replace(/'/g, "\\'")}')">Del</button>
+        </div>
+      `).join('');
+    }
+
+    // Build Printable Table
+    document.getElementById('pLineName').textContent = `Line: ${selectedLine === 'ALL' ? 'All Routes' : selectedLine}`;
+    const today = new Date();
+    document.getElementById('pDate').textContent = `Date: ${today.toLocaleDateString('en-IN')}`;
+    document.getElementById('printTableBody').innerHTML = filtered.map((s, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${s.shopName}</strong>${s.area ? '<br>' + s.area : ''}${s.notes ? '<br><em>' + s.notes + '</em>' : ''}</td>
+        <td>${s.phone || ''}</td>
+        <td>&nbsp;</td>
+        <td>&nbsp;</td>
+        <td>&nbsp;</td>
+        <td>&nbsp;</td>
+      </tr>
+    `).join('');
+  }
+
+  function printRoute() {
+    window.print();
+  }
+
+  document.getElementById('shopForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const el = document.getElementById('status');
+    el.style.color = '#0b3d2e';
+    el.textContent = 'Saving shop...';
+    const payload = {
+      action: 'ADD',
+      line: document.getElementById('lineName').value.trim(),
+      order: document.getElementById('orderNum').value,
+      shopName: document.getElementById('shopName').value.trim(),
+      area: document.getElementById('area').value.trim(),
+      phone: document.getElementById('phone').value.trim(),
+      notes: document.getElementById('notes').value.trim()
+    };
+    try {
+      await fetch(API_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) });
+      el.style.color = '#1e8449';
+      el.textContent = 'Shop saved!';
+      document.getElementById('shopName').value = '';
+      document.getElementById('area').value = '';
+      document.getElementById('phone').value = '';
+      document.getElementById('notes').value = '';
+      document.getElementById('orderNum').value = Number(payload.order) + 1;
+      setTimeout(loadData, 1200);
+    } catch {
+      el.style.color = '#c0392b';
+      el.textContent = 'Error saving. Check internet.';
+    }
+  });
+
+  async function deleteShop(rowIndex, name) {
+    if (!confirm(`Remove "${name}" from this route?`)) return;
+    try {
+      await fetch(API_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'DELETE', rowIndex }) });
+      setTimeout(loadData, 1200);
+    } catch {
+      alert('Error deleting shop.');
+    }
+  }
+
+  loadData();
+</script>
+</body>
+</html>
